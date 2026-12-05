@@ -1,0 +1,51 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    background-color: #060911;
+    background-image:
+      radial-gradient(ellipse 80% 50% at 50% -15%, rgba(200, 155, 60, 0.14), transparent 60%),
+      radial-gradient(ellipse 50% 40% at 90% 10%, rgba(10, 200, 185, 0.08), transparent 55%);
+    background-attachment: fixed;
+  }
+}
+
+.hex-panel {
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.92) 0%, rgba(10, 15, 28, 0.96) 100%);
+  border: 1px solid rgba(200, 155, 60, 0.22);
+  box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.75);
+}
+
+.hex-panel-subtle {
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.hex-gold-border {
+  border: 1px solid rgba(200, 155, 60, 0.45);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom sleek scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #060911;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #1e2e4a;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #c89b3c;
+}
