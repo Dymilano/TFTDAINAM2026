@@ -127,8 +127,20 @@ function OverlayContent() {
                 <h1 className="font-display text-xl font-extrabold tracking-wider text-hex-gold-light">
                   {data.name}
                 </h1>
-                <span className="rounded bg-rose-600 px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-widest text-white">
-                  LIVE
+                <span
+                  className={`rounded px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-widest ${
+                    data.status === 'finished'
+                      ? 'bg-amber-400 text-hex-950'
+                      : data.status === 'draft'
+                      ? 'bg-sky-500 text-hex-950'
+                      : 'bg-rose-600 text-white'
+                  }`}
+                >
+                  {data.status === 'finished'
+                    ? 'KẾT THÚC'
+                    : data.status === 'draft'
+                    ? 'CHỜ KHỞI TRANH'
+                    : 'LIVE'}
                 </span>
               </div>
               <p className="text-sm font-semibold text-slate-200">

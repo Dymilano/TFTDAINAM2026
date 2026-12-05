@@ -60,6 +60,7 @@ export function createEmptyTournament(): TournamentData {
     name: 'GIẢI ESPORTS TFT MOBILE — DAINAM GAMES 2026',
     subtitle: 'Đại học Đại Nam · DNU Esports Club · 37 VĐV · 5 Bảng Đấu',
     seasonTag: 'DAINAM GAMES 2026',
+    status: 'draft',
     settings: {
       pointsTable: { ...DEFAULT_POINTS_TABLE },
       defaultCheckmateThreshold: 20,
@@ -194,6 +195,8 @@ function seededShuffle<T>(arr: T[], seed: number): T[] {
 export function createSampleTournament(): TournamentData {
   const base = createOfficialTournament();
   const now = new Date().toISOString();
+  base.status = 'live';
+  base.startedAt = now;
 
   const r1 = base.rounds[0];
   r1.lobbies = r1.lobbies.map((lobby: Lobby, lIdx: number) => {

@@ -8,15 +8,18 @@ import {
   CheckCircle2,
   Crown,
   Download,
+  Flag,
   Flame,
   Gamepad2,
   KeyRound,
   LayoutGrid,
   ListOrdered,
   Lock,
+  Play,
   Plus,
   PlusCircle,
   RefreshCw,
+  RotateCcw,
   Search,
   Settings,
   ShieldCheck,
@@ -73,6 +76,7 @@ export function TournamentApp({
   // Admin state
   const [adminPin, setAdminPin] = useState<string | null>(null);
   const [showPinModal, setShowPinModal] = useState(false);
+  const [pendingStartAfterLogin, setPendingStartAfterLogin] = useState(false);
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -270,6 +274,80 @@ export function TournamentApp({
     [activeRound, overallStandings]
   );
 
+  const tournamentStatus = useMemo(() => {
+    if (tournament.status) return tournament.status;
+    const anyMatches = tournament.rounds.some((r) =>
+      r.lobbies.some((l) => l.matches.length > 0)
+    );
+    return anyMatches ? 'live' : 'draft';
+  }, [tournament.status, tournament.rounds]);
+
+  const handleStartTournament = useCallback(
+    (overridePin?: string) => {
+      if (!isAdmin && !overridePin) {
+        setPendingStartAfterLogin(true);
+        setShowPinModal(true);
+        return;
+      }
+      const now = new Date().toISOString();
+      const next: TournamentData = {
+        ...tournament,
+        status: 'live',
+        startedAt: tournament.startedAt ?? now,
+        finishedAt: undefined,
+      };
+      if (overridePin) {
+        // Commit using freshly verified PIN
+        const stamped = { ...next, updatedAt: now };
+        setTournament(stamped);
+        try {
+          localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(stamped));
+        } catch {
+          // ignore
+        }
+        void fetch('/api/tournament', {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-admin-pin': overridePin,
+          },
+          body: JSON.stringify({ data: stamped }),
+        });
+        notify('🚀 Giải đấu đã chính thức BẮT ĐẦU! Sẵn sàng nhập điểm Vòng 1.');
+      } else {
+        void commitTournament(
+          next,
+          '🚀 Giải đấu đã chính thức BẮT ĐẦU! Sẵn sàng nhập điểm Vòng 1.'
+        );
+      }
+      setViewMode('lobbies');
+    },
+    [isAdmin, tournament, commitTournament, notify]
+  );
+
+  const handleFinishTournament = () => {
+    if (!window.confirm('Xác nhận kết thúc giải đấu và chốt bảng tổng sắp?')) return;
+    void commitTournament(
+      {
+        ...tournament,
+        status: 'finished',
+        finishedAt: new Date().toISOString(),
+      },
+      '🏆 Giải đấu đã kết thúc thành công!'
+    );
+  };
+
+  const handleReopenTournament = () => {
+    void commitTournament(
+      {
+        ...tournament,
+        status: 'live',
+        finishedAt: undefined,
+      },
+      'Đã mở lại trạng thái Đang thi đấu'
+    );
+  };
+
   // Auth handlers
   const handleUnlockSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -284,11 +362,17 @@ export function TournamentApp({
         setPinError('Mã PIN không đúng (mặc định là 1234 nếu chưa đổi trên Vercel).');
         return;
       }
-      setAdminPin(pinInput.trim());
-      sessionStorage.setItem(ADMIN_PIN_SESSION_KEY, pinInput.trim());
+      const cleanPin = pinInput.trim();
+      setAdminPin(cleanPin);
+      sessionStorage.setItem(ADMIN_PIN_SESSION_KEY, cleanPin);
       setShowPinModal(false);
       setPinInput('');
-      notify('Đã mở khóa chế độ Quản trị (BTC)');
+      if (pendingStartAfterLogin) {
+        setPendingStartAfterLogin(false);
+        handleStartTournament(cleanPin);
+      } else {
+        notify('Đã mở khóa chế độ Quản trị (BTC)');
+      }
     } catch {
       setPinError('Không thể xác thực mã PIN lúc này.');
     }
@@ -318,7 +402,12 @@ export function TournamentApp({
       };
     });
     void commitTournament(
-      { ...tournament, rounds: nextRounds },
+      {
+        ...tournament,
+        status: tournamentStatus === 'draft' ? 'live' : tournament.status,
+        startedAt: tournament.startedAt ?? new Date().toISOString(),
+        rounds: nextRounds,
+      },
       `Đã lưu Trận ${match.gameNumber} (${matchModalState?.lobby.name})`
     );
     setMatchModalState(null);
@@ -525,6 +614,96 @@ export function TournamentApp({
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
             <span>{warning}</span>
           </div>
+        )}
+
+        {/* Tournament Launch / Status Banner */}
+        {tournamentStatus === 'draft' && (
+          <section className="relative overflow-hidden rounded-2xl border border-hex-gold/45 bg-gradient-to-r from-hex-900 via-hex-800/95 to-hex-900 p-5 shadow-gold">
+            <div className="flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
+              <div className="space-y-1.5">
+                <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/40 bg-amber-400/15 px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider text-amber-200">
+                  <span className="h-2 w-2 rounded-full bg-amber-400 animate-pulse" />
+                  Sẵn sàng khởi tranh · {tournament.players.length} VĐV ·{' '}
+                  {tournament.rounds[0]?.lobbies.length ?? 5} Bảng đấu
+                </div>
+                <h2 className="font-display text-lg font-bold text-white sm:text-xl">
+                  Giải đấu chưa bắt đầu — Mọi bảng đấu đã sẵn sàng!
+                </h2>
+                <p className="text-xs text-slate-300">
+                  Kiểm tra danh sách 37 VĐV ở 5 bảng A–E rồi bấm{' '}
+                  <strong className="text-hex-gold-light">Bắt đầu giải đấu</strong> để chính thức
+                  khởi tranh và bắt đầu nhập điểm các trận đấu.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => handleStartTournament()}
+                className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 via-hex-gold to-amber-500 px-6 py-3.5 text-sm font-extrabold uppercase tracking-wide text-hex-950 shadow-lg shadow-amber-500/30 transition hover:scale-[1.02] hover:brightness-110 active:scale-[0.99]"
+              >
+                <Play className="h-5 w-5 fill-hex-950" />
+                Bắt đầu giải đấu
+              </button>
+            </div>
+          </section>
+        )}
+
+        {tournamentStatus === 'live' && (
+          <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-500/35 bg-gradient-to-r from-emerald-950/50 via-hex-900 to-hex-900 px-4 py-2.5">
+            <div className="flex flex-wrap items-center gap-2.5 text-xs">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-600 px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-white shadow-sm">
+                <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
+                ĐANG THI ĐẤU
+              </span>
+              <span className="font-medium text-slate-200">
+                Giải đấu đang diễn ra trực tiếp
+                {tournament.startedAt
+                  ? ` · Khởi tranh lúc ${new Date(tournament.startedAt).toLocaleTimeString('vi-VN', {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}`
+                  : ''}
+              </span>
+            </div>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={handleFinishTournament}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/25"
+              >
+                <Flag className="h-3.5 w-3.5" />
+                Kết thúc giải đấu
+              </button>
+            )}
+          </section>
+        )}
+
+        {tournamentStatus === 'finished' && (
+          <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-400/50 bg-gradient-to-r from-amber-500/20 via-hex-900 to-amber-500/15 px-5 py-4 shadow-gold">
+            <div className="flex items-center gap-3">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-400/25 ring-1 ring-amber-400/50">
+                <Trophy className="h-6 w-6 text-amber-300" />
+              </div>
+              <div>
+                <div className="text-xs font-extrabold uppercase tracking-widest text-amber-300">
+                  🏆 Giải đấu đã kết thúc
+                </div>
+                <p className="text-sm font-semibold text-white">
+                  {tournament.name} đã khép lại thành công!
+                </p>
+              </div>
+            </div>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={handleReopenTournament}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-hex-900 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-hex-gold/50 hover:text-hex-gold-light"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Mở lại giải đấu
+              </button>
+            )}
+          </section>
         )}
 
         {/* Round Selector Tabs */}
@@ -874,8 +1053,14 @@ export function TournamentApp({
                 <KeyRound className="h-5 w-5" />
               </div>
               <div>
-                <h2 className="text-base font-bold text-white">Đăng nhập Quản trị (BTC)</h2>
-                <p className="text-xs text-slate-400">Nhập mã PIN để thêm VĐV, nhập điểm & chia bảng</p>
+                <h2 className="text-base font-bold text-white">
+                  {pendingStartAfterLogin ? 'Xác nhận Bắt đầu giải đấu' : 'Đăng nhập Quản trị (BTC)'}
+                </h2>
+                <p className="text-xs text-slate-400">
+                  {pendingStartAfterLogin
+                    ? 'Nhập mã PIN BTC để chính thức khởi tranh giải đấu'
+                    : 'Nhập mã PIN để thêm VĐV, nhập điểm & chia bảng'}
+                </p>
               </div>
             </div>
             <form onSubmit={handleUnlockSubmit} className="space-y-4">
@@ -893,6 +1078,7 @@ export function TournamentApp({
                   type="button"
                   onClick={() => {
                     setShowPinModal(false);
+                    setPendingStartAfterLogin(false);
                     setPinError('');
                   }}
                   className="rounded-lg border border-slate-700 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800"
@@ -903,7 +1089,7 @@ export function TournamentApp({
                   type="submit"
                   className="rounded-lg bg-gradient-to-r from-hex-gold to-amber-500 px-5 py-2 text-xs font-bold text-hex-950 hover:brightness-110"
                 >
-                  Mở khóa BTC
+                  {pendingStartAfterLogin ? 'Xác nhận & Bắt đầu' : 'Mở khóa BTC'}
                 </button>
               </div>
             </form>

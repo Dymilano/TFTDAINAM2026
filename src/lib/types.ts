@@ -65,11 +65,16 @@ export interface TournamentSettings {
   defaultCheckmateThreshold: number;
 }
 
+export type TournamentStatus = 'draft' | 'live' | 'finished';
+
 export interface TournamentData {
   id: string;
   name: string;
   subtitle: string;
   seasonTag: string;
+  status?: TournamentStatus;
+  startedAt?: string;
+  finishedAt?: string;
   settings: TournamentSettings;
   players: Player[];
   rounds: Round[];
